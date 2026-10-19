@@ -1,19 +1,17 @@
 package itmo.soa.worker.services;
 
 import itmo.soa.worker.entity.WorkerEntity;
+import itmo.soa.worker.exception.NotImplementedException;
 import itmo.soa.worker.repository.WorkerRepository;
-import itmo.soa.worker.specification.WorkerSpecifications;
 import itmo.soa.workerhr.model.Person;
-import jakarta.transaction.Transactional;
+import jakarta.enterprise.context.ApplicationScoped;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Optional;
 
-@Service
+@ApplicationScoped
 @Slf4j
 @RequiredArgsConstructor
 public class ExtraCommandServiceImpl implements ExtraCommandService {
@@ -21,45 +19,34 @@ public class ExtraCommandServiceImpl implements ExtraCommandService {
     private final WorkerRepository workerRepository;
 
     @Override
-    @Transactional
     public void deleteAllWorkersWithPerson(Person person) {
-        log.debug("Пришел запрос на сервис на удаление всех работников с человеком: {}", person);
-        if (person == null || person.getHeight() == null || person.getNationality() == null) {
-            throw new IllegalArgumentException("Для удаления по person обязательны height и nationality");
+        log.debug("Пришел запрос на сервис удаления всех работников с человеком: {}", person);
+        List<WorkerEntity> workersWithPerson = workerRepository.findAllByPersonEquivalent(person);
+        if (workersWithPerson.isEmpty()) {
+            log.debug("Нет работников с человеком: {}", person);
+            return;
         }
-        if (person.getHeight() <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "height должен быть > 0");
-        }
-        List<WorkerEntity> workers = workerRepository.findAll(WorkerSpecifications.personEquivalent(person));
-        if (workers.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Работники с указанным person не найдены");
-        }
-        workerRepository.deleteAll(workers);
+        workerRepository.deleteAll(workersWithPerson);
+        log.debug("Удалены все работники с человеком: {}", person);
     }
 
     @Override
-    @Transactional
     public void deleteWorkerWithSalary(float salary) {
-        log.debug("Пришел запрос на сервис на удаление работника с зарплатой: {}", salary);
-        if (salary <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "salary должен быть > 0");
+        log.debug("Пришел запрос на сервис удаления работника с зарплатой: {}", salary);
+        Optional<WorkerEntity> worker = workerRepository.findFirstBySalary(salary);
+        if (worker.isPresent()) {
+            workerRepository.delete(worker.get());
+            log.debug("Удален работник с зарплатой: {}", salary);
+        } else {
+            log.debug("Нет работника с зарплатой: {}", salary);
         }
-        WorkerEntity worker = workerRepository.findFirstBySalary(salary)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Работник с salary=" + salary + " не найден"
-                ));
-        workerRepository.delete(worker);
     }
 
     @Override
-    @Transactional
     public double averageSalary() {
-        log.debug("Пришел запрос на сервис на получение средней зарплаты");
-        List<WorkerEntity> workers = workerRepository.findAll();
-        if (workers.isEmpty()) {
-            return 0.0;
-        }
-        return workers.stream().mapToDouble(WorkerEntity::getSalary).sum() / workers.size();
+        log.debug("Пришел запрос на сервис вычисления средней зарплаты");
+        double averageSalary = workerRepository.averageSalary();
+        log.debug("Средняя зарплата работников: {}", averageSalary);
+        return averageSalary;
     }
 }
