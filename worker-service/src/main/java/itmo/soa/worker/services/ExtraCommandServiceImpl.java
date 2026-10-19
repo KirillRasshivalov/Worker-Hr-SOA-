@@ -5,6 +5,7 @@ import itmo.soa.worker.exception.NotImplementedException;
 import itmo.soa.worker.repository.WorkerRepository;
 import itmo.soa.workerhr.model.Person;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -19,6 +20,7 @@ public class ExtraCommandServiceImpl implements ExtraCommandService {
     private final WorkerRepository workerRepository;
 
     @Override
+    @Transactional
     public void deleteAllWorkersWithPerson(Person person) {
         log.debug("Пришел запрос на сервис удаления всех работников с человеком: {}", person);
         List<WorkerEntity> workersWithPerson = workerRepository.findAllByPersonEquivalent(person);
@@ -31,6 +33,7 @@ public class ExtraCommandServiceImpl implements ExtraCommandService {
     }
 
     @Override
+    @Transactional
     public void deleteWorkerWithSalary(float salary) {
         log.debug("Пришел запрос на сервис удаления работника с зарплатой: {}", salary);
         Optional<WorkerEntity> worker = workerRepository.findFirstBySalary(salary);
@@ -43,6 +46,7 @@ public class ExtraCommandServiceImpl implements ExtraCommandService {
     }
 
     @Override
+    @Transactional
     public double averageSalary() {
         log.debug("Пришел запрос на сервис вычисления средней зарплаты");
         double averageSalary = workerRepository.averageSalary();
