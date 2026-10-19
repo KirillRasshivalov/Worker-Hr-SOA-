@@ -1,5 +1,6 @@
 package itmo.soa.worker.services;
 
+import itmo.soa.workerhr.model.CoordinatesPatch;
 import itmo.soa.workerhr.model.Worker;
 import itmo.soa.workerhr.model.WorkerPage;
 
@@ -12,6 +13,8 @@ public interface WorkerService {
     Worker getWorkerById(long id);
 
     Worker updateWorker(long id, Worker worker);
+
+    Worker patchCoordinates(long id, CoordinatesPatch coordinates);
 
     void deleteWorker(long id);
 

@@ -2,32 +2,25 @@ package itmo.soa.worker.services;
 
 import itmo.soa.worker.entity.OrganizationEntity;
 import itmo.soa.worker.entity.WorkerEntity;
+import itmo.soa.worker.exception.BadRequestException;
+import itmo.soa.worker.exception.EmptyResultException;
 import itmo.soa.worker.mapper.WorkerMapper;
 import itmo.soa.worker.repository.OrganizationRepository;
 import itmo.soa.worker.repository.WorkerRepository;
-import itmo.soa.worker.specification.WorkerSpecifications;
+import itmo.soa.workerhr.model.CoordinatesPatch;
 import itmo.soa.workerhr.model.Worker;
 import itmo.soa.workerhr.model.WorkerPage;
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
 
-@Service
-@RequiredArgsConstructor
+@ApplicationScoped
 @Slf4j
+@RequiredArgsConstructor
 public class WorkerServiceImpl implements WorkerService {
-
-    private static final int MAX_PAGE_SIZE = 100;
 
     private final WorkerMapper workerMapper;
     private final WorkerRepository workerRepository;
@@ -36,7 +29,7 @@ public class WorkerServiceImpl implements WorkerService {
     @Override
     @Transactional
     public Worker addNewWorker(Worker worker) {
-        log.debug("Пришел запрос на сервис на создание работника");
+        log.debug("Пришел запрос на сервис добавления нового работника: {}", worker);
         WorkerEntity workerEntity = workerMapper.toEntity(worker);
         applyOrganization(workerEntity, worker.getOrganizationId());
         workerRepository.save(workerEntity);
@@ -46,58 +39,71 @@ public class WorkerServiceImpl implements WorkerService {
     @Override
     @Transactional
     public Worker getWorkerById(long id) {
-        log.debug("Пришел запрос на сервис на получение работника с id = {}", id);
+        log.debug("Пришел запрос на сервис получения работника по id: {}", id);
         requirePositiveId(id);
         WorkerEntity workerEntity = workerRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Работник с id " + id + " не найден"));
+                .orElseThrow(() -> new EmptyResultException("Работник с id " + id + " не найден"));
         return workerMapper.toDto(workerEntity);
     }
 
     @Override
     @Transactional
     public Worker updateWorker(long id, Worker worker) {
-        log.debug("Пришел запрос на сервис на обновление работника с id = {}", id);
+        log.debug("Пришел запрос на сервис обновления работника по id: {}, новые данные: {}", id, worker);
         requirePositiveId(id);
-        WorkerEntity workerEntity = workerRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Работник с id " + id + " не найден"));
-        workerMapper.updateEntity(workerEntity, worker);
-        applyOrganization(workerEntity, worker.getOrganizationId());
-        workerRepository.save(workerEntity);
-        return workerMapper.toDto(workerEntity);
+        WorkerEntity existingWorker = workerRepository.findById(id)
+                .orElseThrow(() -> new EmptyResultException("Работник с id " + id + " не найден"));
+        workerMapper.updateEntity(existingWorker, worker);
+        applyOrganization(existingWorker, worker.getOrganizationId());
+        return workerMapper.toDto(existingWorker);
+    }
+
+    @Override
+    @Transactional
+    public Worker patchCoordinates(long id, CoordinatesPatch coordinates) {
+        log.debug("Пришел запрос на сервис обновления координат работника по id: {}, новые координаты: {}",
+                id, coordinates);
+        requirePositiveId(id);
+        if (coordinates == null || (coordinates.getX() == null && coordinates.getY() == null)) {
+            throw new BadRequestException(
+                    "Некорректное тело запроса",
+                    "coordinates",
+                    "Нужно указать хотя бы одно из полей x или y"
+            );
+        }
+        WorkerEntity existingWorker = workerRepository.findById(id)
+                .orElseThrow(() -> new EmptyResultException("Работник с id " + id + " не найден"));
+        workerMapper.updateCoordinates(existingWorker, coordinates);
+        return workerMapper.toDto(existingWorker);
     }
 
     @Override
     @Transactional
     public void deleteWorker(long id) {
-        log.debug("Пришел запрос на сервис на удаление работника с id = {}", id);
+        log.debug("Пришел запрос на сервис удаления работника по id: {}", id);
         requirePositiveId(id);
-        WorkerEntity workerEntity = workerRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Работник с id " + id + " не найден"));
-        workerRepository.delete(workerEntity);
+        workerRepository.findById(id).ifPresentOrElse(
+                worker -> {
+                    workerRepository.delete(worker);
+                    log.debug("Работник с id: {} успешно удален", id);
+                },
+                () -> log.debug("Работник с id: {} не найден", id)
+        );
     }
 
     @Override
     @Transactional
     public WorkerPage getAllWorkers(Map<String, String> filters, int page, int size, String sort, String order) {
-        log.debug("Пришел запрос на сервис на получение работников: filters={}, page={}, size={}, sort={}, order={}",
+        log.debug("Пришел запрос на сервис получения всех работников с фильтрами: {}, page: {}, size: {}, sort: {}, order: {}",
                 filters, page, size, sort, order);
-        if (page < 0) {
-            throw new IllegalArgumentException("page должен быть >= 0");
-        }
-        if (size < 1 || size > MAX_PAGE_SIZE) {
-            throw new IllegalArgumentException("size должен быть в диапазоне 1.." + MAX_PAGE_SIZE);
-        }
-        Specification<WorkerEntity> spec = WorkerSpecifications.fromFilters(filters);
-        Pageable pageable = PageRequest.of(page, size, buildSort(sort, order));
-        Page<WorkerEntity> result = workerRepository.findAll(spec, pageable);
-
-        WorkerPage workerPage = new WorkerPage();
-        workerPage.setPage(result.getNumber());
-        workerPage.setSize(result.getSize());
-        workerPage.setTotalElements(result.getTotalElements());
-        workerPage.setTotalPages(result.getTotalPages());
-        workerPage.setItems(result.getContent().stream().map(workerMapper::toDto).toList());
-        return workerPage;
+        var workerPageResult = workerRepository.findPage(filters, page, size, sort, order);
+        return new WorkerPage(
+                workerPageResult.page(),
+                workerPageResult.size(),
+                workerPageResult.totalElements(),
+                workerPageResult.totalPages(),
+                workerPageResult.items().stream().map(workerMapper::toDto).toList()
+        );
     }
 
     private void applyOrganization(WorkerEntity entity, Long organizationId) {
@@ -106,11 +112,14 @@ public class WorkerServiceImpl implements WorkerService {
             return;
         }
         if (organizationId <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "organizationId должен быть > 0");
+            throw new BadRequestException(
+                    "Некорректный параметр запроса",
+                    "organizationId",
+                    "organizationId должен быть > 0"
+            );
         }
         OrganizationEntity organization = organizationRepository.findById(organizationId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
+                .orElseThrow(() -> new EmptyResultException(
                         "Организация с id " + organizationId + " не найдена"
                 ));
         entity.setOrganization(organization);
@@ -118,23 +127,11 @@ public class WorkerServiceImpl implements WorkerService {
 
     private static void requirePositiveId(long id) {
         if (id <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "id должен быть > 0");
+            throw new BadRequestException(
+                    "Некорректный параметр запроса",
+                    "id",
+                    "id должен быть > 0"
+            );
         }
-    }
-
-    private static Sort buildSort(String sort, String order) {
-        String sortField = (sort == null || sort.isBlank()) ? "id" : sort.trim();
-        if (!WorkerSpecifications.ALLOWED_SORT_FIELDS.contains(sortField)) {
-            throw new IllegalArgumentException("Недопустимое поле сортировки: " + sortField);
-        }
-        Sort.Direction direction = Sort.Direction.ASC;
-        if (order != null && !order.isBlank()) {
-            direction = switch (order.trim().toLowerCase()) {
-                case "asc" -> Sort.Direction.ASC;
-                case "desc" -> Sort.Direction.DESC;
-                default -> throw new IllegalArgumentException("order должен быть asc или desc");
-            };
-        }
-        return Sort.by(direction, sortField);
     }
 }
