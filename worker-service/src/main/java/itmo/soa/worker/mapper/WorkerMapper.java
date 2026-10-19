@@ -5,19 +5,19 @@ import itmo.soa.worker.entity.LocationEmbeddable;
 import itmo.soa.worker.entity.PersonEntity;
 import itmo.soa.worker.entity.WorkerEntity;
 import itmo.soa.workerhr.model.Coordinates;
+import itmo.soa.workerhr.model.CoordinatesPatch;
 import itmo.soa.workerhr.model.Location;
 import itmo.soa.workerhr.model.Person;
 import itmo.soa.workerhr.model.Worker;
-import org.springframework.stereotype.Component;
+import jakarta.enterprise.context.ApplicationScoped;
 
-@Component
+@ApplicationScoped
 public class WorkerMapper {
 
     public Worker toDto(WorkerEntity entity) {
         if (entity == null) {
             return null;
         }
-
         Worker dto = new Worker();
         dto.setId(entity.getId());
         dto.setName(entity.getName());
@@ -49,19 +49,34 @@ public class WorkerMapper {
         if (entity == null || dto == null) {
             return;
         }
-
         entity.setName(dto.getName());
         entity.setCoordinates(toEntity(dto.getCoordinates()));
         entity.setSalary(dto.getSalary());
         entity.setPosition(dto.getPosition());
         entity.setStatus(dto.getStatus());
-
         if (dto.getPerson() == null) {
             entity.setPerson(null);
         } else if (entity.getPerson() == null) {
             entity.setPerson(toEntity(dto.getPerson()));
         } else {
             updatePerson(entity.getPerson(), dto.getPerson());
+        }
+    }
+
+    public void updateCoordinates(WorkerEntity entity, CoordinatesPatch dto) {
+        if (entity == null || dto == null) {
+            return;
+        }
+        CoordinatesEmbeddable coordinates = entity.getCoordinates();
+        if (coordinates == null) {
+            coordinates = new CoordinatesEmbeddable();
+            entity.setCoordinates(coordinates);
+        }
+        if (dto.getX() != null) {
+            coordinates.setX(dto.getX());
+        }
+        if (dto.getY() != null) {
+            coordinates.setY(dto.getY());
         }
     }
 

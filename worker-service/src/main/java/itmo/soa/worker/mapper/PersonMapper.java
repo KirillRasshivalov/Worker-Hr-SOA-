@@ -7,9 +7,9 @@ import itmo.soa.workerhr.model.EyeColor;
 import itmo.soa.workerhr.model.HairColor;
 import itmo.soa.workerhr.model.Location;
 import itmo.soa.workerhr.model.Person;
-import org.springframework.stereotype.Component;
+import jakarta.enterprise.context.ApplicationScoped;
 
-@Component
+@ApplicationScoped
 public class PersonMapper {
 
     public Person toDto(PersonEntity entity) {
@@ -53,7 +53,6 @@ public class PersonMapper {
         person.setEyeColor(eyeColor);
         person.setHairColor(hairColor);
         person.setNationality(nationality);
-
         if (locationX != null || locationY != null || locationZ != null || locationName != null) {
             Location location = new Location();
             location.setX(locationX != null ? locationX : 0L);
