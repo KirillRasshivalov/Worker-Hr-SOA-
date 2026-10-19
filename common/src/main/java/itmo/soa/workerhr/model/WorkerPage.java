@@ -20,4 +20,12 @@ public class WorkerPage {
     @JacksonXmlElementWrapper(useWrapping = false)
     @JacksonXmlProperty(localName = "Worker")
     private List<Worker> items = new ArrayList<>();
+
+    public WorkerPage(int page, int size, long totalElements, int totalPages, List<Worker> items) {
+        this.page = page;
+        this.size = size;
+        this.totalElements = totalElements;
+        this.totalPages = totalPages;
+        this.items = items;
+    }
 }
