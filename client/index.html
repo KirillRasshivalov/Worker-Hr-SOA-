@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WorkerHR Client</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>WorkerHR</h1>
+      <p class="muted">Клиент к worker-service и hr-service (XML / HTTPS)</p>
+    </div>
+    <form id="config-form" class="config">
+      <label>
+        Worker base URL
+        <input id="worker-base" type="url" value="https://localhost:8181" required />
+      </label>
+      <label>
+        HR base URL
+        <input id="hr-base" type="url" value="https://localhost:8182" required />
+      </label>
+      <button type="submit">Сохранить</button>
+    </form>
+  </header>
+
+  <div id="alert" class="alert hidden" role="alert"></div>
+
+  <nav class="tabs">
+    <button type="button" class="tab active" data-tab="list">Коллекция</button>
+    <button type="button" class="tab" data-tab="form">Создать / обновить</button>
+    <button type="button" class="tab" data-tab="extra">Спец. операции</button>
+    <button type="button" class="tab" data-tab="hr">HR</button>
+  </nav>
+
+  <main>
+    <!-- LIST -->
+    <section id="tab-list" class="panel active">
+      <h2>Работники</h2>
+      <form id="list-form" class="grid-form">
+        <label>page <input name="page" type="number" min="0" value="0" /></label>
+        <label>size <input name="size" type="number" min="1" value="10" /></label>
+        <label>sort
+          <select name="sort">
+            <option value="">—</option>
+            <option>id</option>
+            <option>name</option>
+            <option>salary</option>
+            <option>position</option>
+            <option>status</option>
+            <option>creationDate</option>
+          </select>
+        </label>
+        <label>order
+          <select name="order">
+            <option value="asc">asc</option>
+            <option value="desc">desc</option>
+          </select>
+        </label>
+        <label>name <input name="name" type="text" /></label>
+        <label>salary <input name="salary" type="number" step="any" min="0" /></label>
+        <label>status
+          <select name="status">
+            <option value="">—</option>
+            <option>FIRED</option>
+            <option>RECOMMENDED_FOR_PROMOTION</option>
+            <option>REGULAR</option>
+            <option>PROBATION</option>
+          </select>
+        </label>
+        <label>position
+          <select name="position">
+            <option value="">—</option>
+            <option>DIRECTOR</option>
+            <option>HEAD_OF_DIVISION</option>
+            <option>DEVELOPER</option>
+            <option>MANAGER_OF_CLEANING</option>
+          </select>
+        </label>
+        <div class="actions">
+          <button type="submit">Загрузить</button>
+          <button type="button" id="btn-avg">Средняя зарплата</button>
+        </div>
+      </form>
+
+      <p id="page-meta" class="muted"></p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Имя</th>
+              <th>Зарплата</th>
+              <th>Статус</th>
+              <th>Должность</th>
+              <th>Орг.</th>
+              <th>Координаты</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="workers-tbody">
+            <tr><td colspan="8" class="muted">Нажмите «Загрузить»</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <article id="worker-detail" class="card hidden">
+        <h3>Карточка работника</h3>
+        <pre id="worker-detail-text"></pre>
+      </article>
+    </section>
+
+    <!-- CREATE / UPDATE -->
+    <section id="tab-form" class="panel">
+      <h2>Создать / обновить Worker</h2>
+      <p class="muted">Тело уходит как <code>application/xml</code>. Для обновления укажите ID.</p>
+      <form id="worker-form" class="grid-form">
+        <label>id (только для PUT)
+          <input name="id" type="number" min="1" />
+        </label>
+        <label>name * <input name="name" required /></label>
+        <label>salary * <input name="salary" type="number" step="any" min="0.01" required /></label>
+        <label>status *
+          <select name="status" required>
+            <option>REGULAR</option>
+            <option>PROBATION</option>
+            <option>RECOMMENDED_FOR_PROMOTION</option>
+            <option>FIRED</option>
+          </select>
+        </label>
+        <label>position
+          <select name="position">
+            <option value="">—</option>
+            <option>DIRECTOR</option>
+            <option>HEAD_OF_DIVISION</option>
+            <option>DEVELOPER</option>
+            <option>MANAGER_OF_CLEANING</option>
+          </select>
+        </label>
+        <label>organizationId <input name="organizationId" type="number" min="1" /></label>
+        <label>coordinates.x * <input name="coordX" type="number" step="any" required /></label>
+        <label>coordinates.y * <input name="coordY" type="number" step="any" required /></label>
+        <label>person.height <input name="height" type="number" min="1" /></label>
+        <label>person.eyeColor
+          <select name="eyeColor">
+            <option value="">—</option>
+            <option>GREEN</option><option>RED</option><option>BLACK</option>
+            <option>BLUE</option><option>YELLOW</option><option>ORANGE</option>
+          </select>
+        </label>
+        <label>person.hairColor
+          <select name="hairColor">
+            <option value="">—</option>
+            <option>GREEN</option><option>RED</option><option>BLACK</option>
+            <option>BLUE</option><option>YELLOW</option><option>ORANGE</option>
+          </select>
+        </label>
+        <label>person.nationality
+          <select name="nationality">
+            <option value="">—</option>
+            <option>UNITED_KINGDOM</option><option>USA</option>
+            <option>VATICAN</option><option>NORTH_KOREA</option><option>JAPAN</option>
+          </select>
+        </label>
+        <div class="actions">
+          <button type="submit" data-mode="create">POST создать</button>
+          <button type="submit" data-mode="update">PUT обновить</button>
+        </div>
+      </form>
+
+      <h3>PATCH координат</h3>
+      <form id="patch-form" class="grid-form">
+        <label>worker id * <input name="id" type="number" min="1" required /></label>
+        <label>x <input name="x" type="number" step="any" /></label>
+        <label>y <input name="y" type="number" step="any" /></label>
+        <div class="actions"><button type="submit">PATCH</button></div>
+      </form>
+    </section>
+
+    <!-- EXTRA -->
+    <section id="tab-extra" class="panel">
+      <h2>Специальные операции</h2>
+      <form id="extra-person-form" class="grid-form">
+        <h3 class="span-all">DELETE /extra/delete-all-workers-with-person</h3>
+        <label>height * <input name="height" type="number" min="1" required /></label>
+        <label>nationality *
+          <select name="nationality" required>
+            <option>UNITED_KINGDOM</option><option>USA</option>
+            <option>VATICAN</option><option>NORTH_KOREA</option><option>JAPAN</option>
+          </select>
+        </label>
+        <label>eyeColor
+          <select name="eyeColor">
+            <option value="">—</option>
+            <option>GREEN</option><option>RED</option><option>BLACK</option>
+            <option>BLUE</option><option>YELLOW</option><option>ORANGE</option>
+          </select>
+        </label>
+        <label>hairColor
+          <select name="hairColor">
+            <option value="">—</option>
+            <option>GREEN</option><option>RED</option><option>BLACK</option>
+            <option>BLUE</option><option>YELLOW</option><option>ORANGE</option>
+          </select>
+        </label>
+        <label>location.x <input name="location.x" type="number" /></label>
+        <label>location.y <input name="location.y" type="number" step="any" /></label>
+        <label>location.z <input name="location.z" type="number" /></label>
+        <label>location.name <input name="location.name" /></label>
+        <div class="actions"><button type="submit">Удалить по person</button></div>
+      </form>
+
+      <form id="extra-salary-form" class="grid-form">
+        <h3 class="span-all">DELETE /extra/delete-worker-with-salary</h3>
+        <label>salary * <input name="salary" type="number" step="any" min="0.01" required /></label>
+        <div class="actions"><button type="submit">Удалить одного</button></div>
+      </form>
+    </section>
+
+    <!-- HR -->
+    <section id="tab-hr" class="panel">
+      <h2>HR операции</h2>
+      <form id="fire-form" class="grid-form">
+        <h3 class="span-all">POST /hr/fire/{id}</h3>
+        <label>worker id * <input name="id" type="number" min="1" required /></label>
+        <div class="actions"><button type="submit">Уволить</button></div>
+      </form>
+      <form id="move-form" class="grid-form">
+        <h3 class="span-all">POST /hr/move/{worker-id}/{id-from}/{id-to}</h3>
+        <label>worker id * <input name="workerId" type="number" min="1" required /></label>
+        <label>from org * <input name="from" type="number" min="1" required /></label>
+        <label>to org * <input name="to" type="number" min="1" required /></label>
+        <div class="actions"><button type="submit">Переместить</button></div>
+      </form>
+      <p class="muted">
+        При 303 клиент автоматически делает GET по <code>Location</code> (если CORS/редирект позволяют).
+      </p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
