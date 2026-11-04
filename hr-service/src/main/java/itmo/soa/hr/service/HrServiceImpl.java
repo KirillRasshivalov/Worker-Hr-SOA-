@@ -7,19 +7,25 @@ import itmo.soa.workerhr.model.Status;
 import itmo.soa.workerhr.model.Worker;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Objects;
 
 @ApplicationScoped
-@RequiredArgsConstructor
 public class HrServiceImpl implements HrService {
 
     private static final Logger log = LoggerFactory.getLogger(HrServiceImpl.class);
 
-    private final WorkerApiClient workerApiClient;
+    private WorkerApiClient workerApiClient;
+
+    public HrServiceImpl() {
+    }
+
+    @Inject
+    public HrServiceImpl(WorkerApiClient workerApiClient) {
+        this.workerApiClient = workerApiClient;
+    }
 
     @Override
     public Worker fire(long workerId) {

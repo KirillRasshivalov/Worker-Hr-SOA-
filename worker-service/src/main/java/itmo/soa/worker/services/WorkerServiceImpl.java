@@ -11,20 +11,33 @@ import itmo.soa.workerhr.model.CoordinatesPatch;
 import itmo.soa.workerhr.model.Worker;
 import itmo.soa.workerhr.model.WorkerPage;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.Map;
 
 @ApplicationScoped
 @Slf4j
-@RequiredArgsConstructor
 public class WorkerServiceImpl implements WorkerService {
 
-    private final WorkerMapper workerMapper;
-    private final WorkerRepository workerRepository;
-    private final OrganizationRepository organizationRepository;
+    private WorkerMapper workerMapper;
+    private WorkerRepository workerRepository;
+    private OrganizationRepository organizationRepository;
+
+    public WorkerServiceImpl() {
+    }
+
+    @Inject
+    public WorkerServiceImpl(
+            WorkerMapper workerMapper,
+            WorkerRepository workerRepository,
+            OrganizationRepository organizationRepository
+    ) {
+        this.workerMapper = workerMapper;
+        this.workerRepository = workerRepository;
+        this.organizationRepository = organizationRepository;
+    }
 
     @Override
     @Transactional

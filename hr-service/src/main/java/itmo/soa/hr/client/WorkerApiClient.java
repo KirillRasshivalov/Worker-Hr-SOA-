@@ -23,8 +23,12 @@ import java.util.Optional;
 @ApplicationScoped
 public class WorkerApiClient {
 
-    private final WorkerServiceConfig config;
-    private final XmlMapper xmlMapper;
+    private WorkerServiceConfig config;
+    private XmlMapper xmlMapper;
+
+    // Required for CDI client proxy (@ApplicationScoped)
+    public WorkerApiClient() {
+    }
 
     @Inject
     public WorkerApiClient(WorkerServiceConfig config) {

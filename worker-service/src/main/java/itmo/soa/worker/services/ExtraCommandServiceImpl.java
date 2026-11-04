@@ -1,12 +1,11 @@
 package itmo.soa.worker.services;
 
 import itmo.soa.worker.entity.WorkerEntity;
-import itmo.soa.worker.exception.NotImplementedException;
 import itmo.soa.worker.repository.WorkerRepository;
 import itmo.soa.workerhr.model.Person;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
@@ -14,10 +13,17 @@ import java.util.Optional;
 
 @ApplicationScoped
 @Slf4j
-@RequiredArgsConstructor
 public class ExtraCommandServiceImpl implements ExtraCommandService {
 
-    private final WorkerRepository workerRepository;
+    private WorkerRepository workerRepository;
+
+    public ExtraCommandServiceImpl() {
+    }
+
+    @Inject
+    public ExtraCommandServiceImpl(WorkerRepository workerRepository) {
+        this.workerRepository = workerRepository;
+    }
 
     @Override
     @Transactional

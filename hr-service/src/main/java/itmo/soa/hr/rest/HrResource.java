@@ -12,18 +12,25 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriBuilder;
-import lombok.RequiredArgsConstructor;
 
 import java.net.URI;
 
 @Path("/hr")
 @Produces(MediaType.APPLICATION_XML)
 @RequestScoped
-@RequiredArgsConstructor
 public class HrResource {
 
-    private final HrService hrService;
-    private final WorkerServiceConfig workerServiceConfig;
+    private HrService hrService;
+    private WorkerServiceConfig workerServiceConfig;
+
+    public HrResource() {
+    }
+
+    @Inject
+    public HrResource(HrService hrService, WorkerServiceConfig workerServiceConfig) {
+        this.hrService = hrService;
+        this.workerServiceConfig = workerServiceConfig;
+    }
 
     @POST
     @Path("/fire/{id}")

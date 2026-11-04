@@ -22,7 +22,6 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
-import lombok.RequiredArgsConstructor;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -31,12 +30,19 @@ import java.util.Set;
 @Path("/workers")
 @Produces(MediaType.APPLICATION_XML)
 @RequestScoped
-@RequiredArgsConstructor
 public class WorkerResource {
 
     private static final Set<String> RESERVED_PARAMS = Set.of("page", "size", "sort", "order");
 
-    private final WorkerService workerService;
+    private WorkerService workerService;
+
+    public WorkerResource() {
+    }
+
+    @Inject
+    public WorkerResource(WorkerService workerService) {
+        this.workerService = workerService;
+    }
 
     @GET
     public WorkerPage getAllWorkers(
