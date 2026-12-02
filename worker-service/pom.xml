@@ -62,10 +62,26 @@
 
     <build>
         <finalName>worker-service</finalName>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <excludes>
+                    <exclude>META-INF/persistence.xml</exclude>
+                </excludes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <excludes>
+                        <exclude>itmo/soa/worker/entity/**</exclude>
+                        <exclude>itmo/soa/worker/mapper/**</exclude>
+                        <exclude>itmo/soa/worker/repository/**</exclude>
+                        <exclude>itmo/soa/worker/services/**</exclude>
+                    </excludes>
+                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

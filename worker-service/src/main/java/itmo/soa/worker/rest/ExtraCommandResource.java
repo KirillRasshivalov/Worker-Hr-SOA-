@@ -1,13 +1,14 @@
 package itmo.soa.worker.rest;
 
-import itmo.soa.worker.mapper.PersonMapper;
-import itmo.soa.worker.services.ExtraCommandService;
+import itmo.soa.workerhr.ejb.WorkerBusinessRemote;
 import itmo.soa.workerhr.model.Country;
 import itmo.soa.workerhr.model.EyeColor;
 import itmo.soa.workerhr.model.HairColor;
+import itmo.soa.workerhr.model.Location;
 import itmo.soa.workerhr.model.Person;
+import jakarta.annotation.PreDestroy;
+import jakarta.ejb.EJB;
 import jakarta.enterprise.context.RequestScoped;
-import jakarta.inject.Inject;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -21,11 +22,8 @@ import jakarta.ws.rs.core.Response;
 @RequestScoped
 public class ExtraCommandResource {
 
-    @Inject
-    private ExtraCommandService extraCommandService;
-
-    @Inject
-    private PersonMapper personMapper;
+    @EJB(lookup = "java:global/worker-ejb/WorkerBusinessBean!itmo.soa.workerhr.ejb.WorkerBusinessRemote")
+    private WorkerBusinessRemote workerBusiness;
 
     @DELETE
     @Path("/delete-all-workers-with-person")
@@ -39,24 +37,40 @@ public class ExtraCommandResource {
             @QueryParam("location.z") Integer locationZ,
             @QueryParam("location.name") String locationName
     ) {
-        Person person = personMapper.fromQueryParams(
-                height, eyeColor, hairColor, nationality,
-                locationX, locationY, locationZ, locationName
-        );
-        extraCommandService.deleteAllWorkersWithPerson(person);
+        Person person = new Person();
+        person.setHeight(height);
+        person.setEyeColor(eyeColor);
+        person.setHairColor(hairColor);
+        person.setNationality(nationality);
+        if (locationX != null || locationY != null || locationZ != null || locationName != null) {
+            Location location = new Location();
+            location.setX(locationX != null ? locationX : 0L);
+            location.setY(locationY != null ? locationY : 0f);
+            location.setZ(locationZ != null ? locationZ : 0);
+            location.setName(locationName);
+            person.setLocation(location);
+        }
+        workerBusiness.deleteAllWorkersWithPerson(person);
         return Response.ok().build();
     }
 
     @DELETE
     @Path("/delete-worker-with-salary")
     public Response deleteWorkerWithSalary(@QueryParam("salary") float salary) {
-        extraCommandService.deleteWorkerWithSalary(salary);
+        workerBusiness.deleteWorkerWithSalary(salary);
         return Response.ok().build();
     }
 
     @GET
     @Path("/average-salary")
     public double averageSalary() {
-        return extraCommandService.averageSalary();
+        return workerBusiness.averageSalary();
+    }
+
+    @PreDestroy
+    void releaseStatefulBean() {
+        if (workerBusiness != null) {
+            workerBusiness.close();
+        }
     }
 }

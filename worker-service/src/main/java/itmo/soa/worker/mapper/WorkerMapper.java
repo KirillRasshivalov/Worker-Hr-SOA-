@@ -54,12 +54,12 @@ public class WorkerMapper {
         entity.setSalary(dto.getSalary());
         entity.setPosition(dto.getPosition());
         entity.setStatus(dto.getStatus());
-        if (dto.getPerson() == null) {
-            entity.setPerson(null);
-        } else if (entity.getPerson() == null) {
-            entity.setPerson(toEntity(dto.getPerson()));
-        } else {
-            updatePerson(entity.getPerson(), dto.getPerson());
+        if (dto.getPerson() != null) {
+            if (entity.getPerson() == null) {
+                entity.setPerson(toEntity(dto.getPerson()));
+            } else {
+                updatePerson(entity.getPerson(), dto.getPerson());
+            }
         }
     }
 

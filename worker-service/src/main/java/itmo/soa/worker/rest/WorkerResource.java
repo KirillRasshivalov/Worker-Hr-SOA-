@@ -1,11 +1,12 @@
 package itmo.soa.worker.rest;
 
-import itmo.soa.worker.services.WorkerService;
+import itmo.soa.workerhr.ejb.WorkerBusinessRemote;
 import itmo.soa.workerhr.model.CoordinatesPatch;
 import itmo.soa.workerhr.model.Worker;
 import itmo.soa.workerhr.model.WorkerPage;
+import jakarta.annotation.PreDestroy;
+import jakarta.ejb.EJB;
 import jakarta.enterprise.context.RequestScoped;
-import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
@@ -34,14 +35,10 @@ public class WorkerResource {
 
     private static final Set<String> RESERVED_PARAMS = Set.of("page", "size", "sort", "order");
 
-    private WorkerService workerService;
+    @EJB(lookup = "java:global/worker-ejb/WorkerBusinessBean!itmo.soa.workerhr.ejb.WorkerBusinessRemote")
+    private WorkerBusinessRemote workerService;
 
     public WorkerResource() {
-    }
-
-    @Inject
-    public WorkerResource(WorkerService workerService) {
-        this.workerService = workerService;
     }
 
     @GET
@@ -93,5 +90,12 @@ public class WorkerResource {
     public Response deleteWorker(@PathParam("worker-id") long id) {
         workerService.deleteWorker(id);
         return Response.ok().build();
+    }
+
+    @PreDestroy
+    void releaseStatefulBean() {
+        if (workerService != null) {
+            workerService.close();
+        }
     }
 }

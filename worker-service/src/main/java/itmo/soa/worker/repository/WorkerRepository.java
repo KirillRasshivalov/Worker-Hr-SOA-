@@ -33,6 +33,7 @@ public class WorkerRepository {
     public WorkerEntity save(WorkerEntity entity) {
         if (entity.getId() == null) {
             em.persist(entity);
+            em.flush();
             return entity;
         }
         return em.merge(entity);
