@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE glassfish-ejb-jar PUBLIC
+        "-//GlassFish.org//DTD GlassFish Application Server 3.1 EJB 3.1//EN"
+        "http://glassfish.org/dtds/glassfish-ejb-jar_3_1-1.dtd">
+<glassfish-ejb-jar>
+    <enterprise-beans>
+        <ejb>
+            <ejb-name>WorkerBusinessBean</ejb-name>
+            <jndi-name>worker/WorkerBusiness</jndi-name>
+            <bean-cache>
+                <max-cache-size>128</max-cache-size>
+                <resize-quantity>8</resize-quantity>
+                <cache-idle-timeout-in-seconds>300</cache-idle-timeout-in-seconds>
+                <removal-timeout-in-seconds>1800</removal-timeout-in-seconds>
+                <victim-selection-policy>LRU</victim-selection-policy>
+            </bean-cache>
+        </ejb>
+    </enterprise-beans>
+</glassfish-ejb-jar>
