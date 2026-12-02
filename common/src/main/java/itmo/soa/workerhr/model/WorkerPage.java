@@ -5,12 +5,15 @@ import com.fasterxml.jackson.dataformat.xml.annotation.JacksonXmlProperty;
 import com.fasterxml.jackson.dataformat.xml.annotation.JacksonXmlRootElement;
 import lombok.Data;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 
 @Data
 @JacksonXmlRootElement(localName = "WorkerPage")
-public class WorkerPage {
+public class WorkerPage implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     private int page;
     private int size;
@@ -20,6 +23,9 @@ public class WorkerPage {
     @JacksonXmlElementWrapper(useWrapping = false)
     @JacksonXmlProperty(localName = "Worker")
     private List<Worker> items = new ArrayList<>();
+
+    public WorkerPage() {
+    }
 
     public WorkerPage(int page, int size, long totalElements, int totalPages, List<Worker> items) {
         this.page = page;

@@ -7,11 +7,14 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import lombok.Data;
 
+import java.io.Serializable;
 import java.time.LocalDate;
 
 @Data
 @JacksonXmlRootElement(localName = "Worker")
-public class Worker {
+public class Worker implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     @Positive
     private Long id;
