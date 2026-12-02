@@ -1,16 +1,36 @@
 server:
-  port: 8082
+  port: ${SERVER_PORT:8443}
+  ssl:
+    enabled: ${SERVER_SSL_ENABLED:true}
+    key-store: ${SERVER_SSL_KEY_STORE:classpath:keystore.p12}
+    key-store-password: ${SERVER_SSL_KEY_STORE_PASSWORD:changeit}
+    key-store-type: PKCS12
+    key-alias: s1as
 
 spring:
   application:
     name: hr-service
   jackson:
-    serialization:
-      write-dates-as-timestamps: false
+    default-property-inclusion: non_null
 
-worker-service:
-  base-url: http://localhost:8081
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
 
-logging:
-  level:
-    root: INFO
+worker:
+  service:
+    name: ${WORKER_SERVICE_NAME:worker-service}
+    fallback-url: ${WORKER_SERVICE_BASE_URL:https://localhost:8181}
+    public-url: ${WORKER_SERVICE_PUBLIC_URL:https://localhost:8181}
+
+consul:
+  url: ${CONSUL_URL:http://localhost:8500}
+
+hr:
+  instance-id: ${HR_INSTANCE_ID:${HOSTNAME:local}}

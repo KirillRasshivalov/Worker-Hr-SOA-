@@ -9,7 +9,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-workerhr}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-workerhr}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${POSTGRES_HOST_PORT:-55432}:5432"
     volumes:
       - workerhr_pg:/var/lib/postgresql/data
       - ./deploy/payara/init-db:/docker-entrypoint-initdb.d:ro
@@ -20,6 +20,13 @@ services:
       retries: 10
     restart: unless-stopped
 
+  consul:
+    image: hashicorp/consul:1.20
+    container_name: workerhr-consul
+    command: agent -dev -client=0.0.0.0 -ui
+    ports:
+      - "8500:8500"
+    restart: unless-stopped
 
   payara-worker:
     image: payara/server-full:6.2024.12-jdk17
@@ -27,14 +34,22 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      consul:
+        condition: service_started
     environment:
       POSTBOOT_COMMANDS: /opt/payara/postboot/postboot.txt
       JVM_ARGS: >-
+        --add-opens=java.base/java.time=ALL-UNNAMED
         -Djavax.net.ssl.trustStore=/opt/payara/appserver/glassfish/domains/domain1/config/cacerts.p12
         -Djavax.net.ssl.trustStorePassword=changeit
       POSTGRES_DB: ${POSTGRES_DB:-workerhr}
       POSTGRES_USER: ${POSTGRES_USER:-workerhr}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-workerhr}
+      CONSUL_URL: http://consul:8500
+      WORKER_SERVICE_ID: worker-service-1
+      WORKER_SERVICE_NAME: worker-service
+      WORKER_SERVICE_ADDRESS: payara-worker
+      WORKER_SERVICE_PORT: 8181
     ports:
       - "8081:8080"
       - "8181:8181"
@@ -45,30 +60,70 @@ services:
       - ./deploy/payara/certs/keystore.p12:/opt/payara/appserver/glassfish/domains/domain1/config/keystore.p12:ro
       - ./deploy/payara/certs/cacerts.p12:/opt/payara/appserver/glassfish/domains/domain1/config/cacerts.p12:ro
       - ./deploy/payara/drivers:/opt/payara/drivers:ro
+      - ./worker-ejb/target/worker-ejb.jar:/opt/payara/deployments/worker-ejb.jar:ro
       - ./worker-service/target/worker-service.war:/opt/payara/deployments/worker-service.war:ro
     restart: unless-stopped
 
-  payara-hr:
-    image: payara/server-full:6.2024.12-jdk17
-    container_name: workerhr-payara-hr
+  hr-service-1:
+    build:
+      context: .
+      dockerfile: hr-service/Dockerfile
+    container_name: workerhr-hr-1
     depends_on:
+      - consul
       - payara-worker
     environment:
-      POSTBOOT_COMMANDS: /opt/payara/postboot/postboot.txt
+      SERVER_PORT: 8443
+      SERVER_SSL_ENABLED: "true"
+      SERVER_SSL_KEY_STORE: file:/app/keystore.p12
+      SERVER_SSL_KEY_STORE_PASSWORD: changeit
+      CONSUL_URL: http://consul:8500
+      WORKER_SERVICE_NAME: worker-service
       WORKER_SERVICE_BASE_URL: https://payara-worker:8181
-      JVM_ARGS: >-
-        -Djavax.net.ssl.trustStore=/opt/payara/appserver/glassfish/domains/domain1/config/cacerts.p12
-        -Djavax.net.ssl.trustStorePassword=changeit
+      WORKER_SERVICE_PUBLIC_URL: https://localhost:8181
+      HR_INSTANCE_ID: hr-1
+    restart: unless-stopped
+
+  hr-service-2:
+    build:
+      context: .
+      dockerfile: hr-service/Dockerfile
+    container_name: workerhr-hr-2
+    depends_on:
+      - consul
+      - payara-worker
+    environment:
+      SERVER_PORT: 8443
+      SERVER_SSL_ENABLED: "true"
+      SERVER_SSL_KEY_STORE: file:/app/keystore.p12
+      SERVER_SSL_KEY_STORE_PASSWORD: changeit
+      CONSUL_URL: http://consul:8500
+      WORKER_SERVICE_NAME: worker-service
+      WORKER_SERVICE_BASE_URL: https://payara-worker:8181
+      WORKER_SERVICE_PUBLIC_URL: https://localhost:8181
+      HR_INSTANCE_ID: hr-2
+    restart: unless-stopped
+
+  haproxy:
+    image: haproxy:3.0-alpine
+    container_name: workerhr-haproxy
+    depends_on:
+      - hr-service-1
+      - hr-service-2
     ports:
-      - "8082:8080"   # HTTP (disabled by postboot)
-      - "8182:8181"   # HTTPS
-      - "4849:4848"   # admin
+      - "8182:8182"
+      - "8404:8404"
     volumes:
-      - ./deploy/payara/hr/postboot.txt:/opt/payara/postboot/postboot.txt:ro
-      - ./deploy/payara/certs:/opt/payara/certs:ro
-      - ./deploy/payara/certs/keystore.p12:/opt/payara/appserver/glassfish/domains/domain1/config/keystore.p12:ro
-      - ./deploy/payara/certs/cacerts.p12:/opt/payara/appserver/glassfish/domains/domain1/config/cacerts.p12:ro
-      - ./hr-service/target/hr-service.war:/opt/payara/deployments/hr-service.war:ro
+      - ./deploy/haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    restart: unless-stopped
+
+  client:
+    image: nginx:1.27-alpine
+    container_name: workerhr-client
+    ports:
+      - "8091:80"
+    volumes:
+      - ./client:/usr/share/nginx/html:ro
     restart: unless-stopped
 
   swagger-ui:

@@ -1,30 +1,31 @@
 package itmo.soa.hr.config;
 
-import jakarta.annotation.PostConstruct;
-import jakarta.enterprise.context.ApplicationScoped;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
 
-@ApplicationScoped
+@Component
 public class WorkerServiceConfig {
 
-    private String baseUrl;
+    private final String baseUrl;
+    private final String publicBaseUrl;
 
-    @PostConstruct
-    void init() {
-        String fromEnv = System.getenv("WORKER_SERVICE_BASE_URL");
-        String fromProp = System.getProperty("worker.service.base-url");
-        if (fromProp != null && !fromProp.isBlank()) {
-            baseUrl = fromProp;
-        } else if (fromEnv != null && !fromEnv.isBlank()) {
-            baseUrl = fromEnv;
-        } else {
-            baseUrl = "https://localhost:8181";
-        }
-        if (baseUrl.endsWith("/")) {
-            baseUrl = baseUrl.substring(0, baseUrl.length() - 1);
-        }
+    public WorkerServiceConfig(
+            @Value("${worker.service.fallback-url:https://localhost:8181}") String baseUrl,
+            @Value("${worker.service.public-url:https://localhost:8181}") String publicBaseUrl
+    ) {
+        this.baseUrl = stripTrailingSlash(baseUrl);
+        this.publicBaseUrl = stripTrailingSlash(publicBaseUrl);
     }
 
     public String getBaseUrl() {
         return baseUrl;
+    }
+
+    public String getPublicBaseUrl() {
+        return publicBaseUrl;
+    }
+
+    private static String stripTrailingSlash(String url) {
+        return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
     }
 }

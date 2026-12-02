@@ -60,7 +60,7 @@ public class HrResource {
 
     private Response seeOtherWorker(long workerId) {
         URI location = UriBuilder
-                .fromUri(workerServiceConfig.getBaseUrl())
+                .fromUri(workerServiceConfig.getPublicBaseUrl())
                 .path("workers")
                 .path(Long.toString(workerId))
                 .build();
