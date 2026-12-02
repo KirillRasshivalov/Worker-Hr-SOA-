@@ -7,19 +7,28 @@ import itmo.soa.worker.exception.EmptyResultException;
 import itmo.soa.worker.mapper.WorkerMapper;
 import itmo.soa.worker.repository.OrganizationRepository;
 import itmo.soa.worker.repository.WorkerRepository;
+import itmo.soa.workerhr.ejb.WorkerBusinessRemote;
 import itmo.soa.workerhr.model.CoordinatesPatch;
+import itmo.soa.workerhr.model.Person;
 import itmo.soa.workerhr.model.Worker;
 import itmo.soa.workerhr.model.WorkerPage;
-import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.ejb.Remote;
+import jakarta.ejb.Remove;
+import jakarta.ejb.Stateful;
+import jakarta.ejb.TransactionAttribute;
+import jakarta.ejb.TransactionAttributeType;
 import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
-@ApplicationScoped
+@Stateful(name = "WorkerBusinessBean")
+@Remote(WorkerBusinessRemote.class)
+@TransactionAttribute(TransactionAttributeType.REQUIRED)
 @Slf4j
-public class WorkerServiceImpl implements WorkerService {
+public class WorkerServiceImpl implements WorkerService, WorkerBusinessRemote {
 
     private WorkerMapper workerMapper;
     private WorkerRepository workerRepository;
@@ -40,7 +49,6 @@ public class WorkerServiceImpl implements WorkerService {
     }
 
     @Override
-    @Transactional
     public Worker addNewWorker(Worker worker) {
         log.debug("Пришел запрос на сервис добавления нового работника: {}", worker);
         WorkerEntity workerEntity = workerMapper.toEntity(worker);
@@ -50,7 +58,6 @@ public class WorkerServiceImpl implements WorkerService {
     }
 
     @Override
-    @Transactional
     public Worker getWorkerById(long id) {
         log.debug("Пришел запрос на сервис получения работника по id: {}", id);
         requirePositiveId(id);
@@ -60,7 +67,6 @@ public class WorkerServiceImpl implements WorkerService {
     }
 
     @Override
-    @Transactional
     public Worker updateWorker(long id, Worker worker) {
         log.debug("Пришел запрос на сервис обновления работника по id: {}, новые данные: {}", id, worker);
         requirePositiveId(id);
@@ -72,7 +78,6 @@ public class WorkerServiceImpl implements WorkerService {
     }
 
     @Override
-    @Transactional
     public Worker patchCoordinates(long id, CoordinatesPatch coordinates) {
         log.debug("Пришел запрос на сервис обновления координат работника по id: {}, новые координаты: {}",
                 id, coordinates);
@@ -91,7 +96,6 @@ public class WorkerServiceImpl implements WorkerService {
     }
 
     @Override
-    @Transactional
     public void deleteWorker(long id) {
         log.debug("Пришел запрос на сервис удаления работника по id: {}", id);
         requirePositiveId(id);
@@ -105,7 +109,6 @@ public class WorkerServiceImpl implements WorkerService {
     }
 
     @Override
-    @Transactional
     public WorkerPage getAllWorkers(Map<String, String> filters, int page, int size, String sort, String order) {
         log.debug("Пришел запрос на сервис получения всех работников с фильтрами: {}, page: {}, size: {}, sort: {}, order: {}",
                 filters, page, size, sort, order);
@@ -117,6 +120,33 @@ public class WorkerServiceImpl implements WorkerService {
                 workerPageResult.totalPages(),
                 workerPageResult.items().stream().map(workerMapper::toDto).toList()
         );
+    }
+
+    @Override
+    public void deleteAllWorkersWithPerson(Person person) {
+        log.debug("Удаление всех работников с person={}", person);
+        List<WorkerEntity> workers = workerRepository.findAllByPersonEquivalent(person);
+        workerRepository.deleteAll(workers);
+    }
+
+    @Override
+    public void deleteWorkerWithSalary(float salary) {
+        log.debug("Удаление первого работника с salary={}", salary);
+        Optional<WorkerEntity> worker = workerRepository.findFirstBySalary(salary);
+        worker.ifPresent(workerRepository::delete);
+    }
+
+    @Override
+    @TransactionAttribute(TransactionAttributeType.SUPPORTS)
+    public double averageSalary() {
+        return workerRepository.averageSalary();
+    }
+
+    @Override
+    @Remove
+    @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
+    public void close() {
+        log.debug("Stateful WorkerBusinessBean session closed");
     }
 
     private void applyOrganization(WorkerEntity entity, Long organizationId) {
