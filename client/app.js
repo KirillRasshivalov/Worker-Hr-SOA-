@@ -361,19 +361,54 @@
     }
   });
 
-  // HR
-  async function followSeeOther(path, method = "POST") {
-    // fetch follows 303 by default; if Location points to worker, we still show result
-    const { text, response } = await api(cfg.hr, path, { method });
-    if (text.trim()) {
+  // fire/move: 303 Location часто на payara-worker (браузер не резолвит → Load failed),
+  // хотя операция уже выполнена. Не follow'им Location — читаем worker с cfg.worker.
+  async function loadWorkerHuman(workerId) {
+    const { text } = await api(cfg.worker, `workers/${workerId}`);
+    return humanWorker(parseWorker(parseXml(text).documentElement));
+  }
+
+  async function hrPostThenLoadWorker(path, workerId) {
+    const url = new URL(path.replace(/^\//, ""), cfg.hr.endsWith("/") ? cfg.hr : cfg.hr + "/");
+    let response;
+    try {
+      response = await fetch(url, {
+        method: "POST",
+        headers: { Accept: "application/xml" },
+        redirect: "manual",
+      });
+    } catch (err) {
+      // Safari иногда кидает Load failed на opaque 303 — операция могла уже пройти
       try {
-        const w = parseWorker(parseXml(text).documentElement);
-        return humanWorker(w);
+        return await loadWorkerHuman(workerId);
       } catch {
-        return text.slice(0, 500);
+        throw new Error(
+          `Сеть/CORS/сертификат: ${err.message}\nURL: ${url}\n` +
+            "Проверь HTTPS, доверие к self-signed и CORS на сервисах."
+        );
       }
     }
-    return `OK (${response.status}), тело пустое`;
+
+    const redirected =
+      response.status === 303 ||
+      response.status === 302 ||
+      response.type === "opaqueredirect" ||
+      response.status === 0;
+
+    if (!redirected && !response.ok) {
+      const text = await response.text();
+      if (text.trim()) {
+        try {
+          throw new Error(formatErrorXml(parseXml(text), response.status));
+        } catch (e) {
+          if (e.message.startsWith("HTTP")) throw e;
+          throw new Error(`HTTP ${response.status}\n${text.slice(0, 800)}`);
+        }
+      }
+      throw new Error(`HTTP ${response.status} (пустое тело)`);
+    }
+
+    return loadWorkerHuman(workerId);
   }
 
   $("#fire-form").addEventListener("submit", async (e) => {
@@ -381,7 +416,7 @@
     clearAlert();
     const id = new FormData(e.target).get("id");
     try {
-      const msg = await followSeeOther(`hr/fire/${id}`);
+      const msg = await hrPostThenLoadWorker(`hr/fire/${id}`, id);
       showAlert("Fire:\n" + msg, "ok");
     } catch (err) {
       showAlert(err.message);
@@ -392,9 +427,10 @@
     e.preventDefault();
     clearAlert();
     const fd = new FormData(e.target);
-    const path = `hr/move/${fd.get("workerId")}/${fd.get("from")}/${fd.get("to")}`;
+    const workerId = fd.get("workerId");
+    const path = `hr/move/${workerId}/${fd.get("from")}/${fd.get("to")}`;
     try {
-      const msg = await followSeeOther(path);
+      const msg = await hrPostThenLoadWorker(path, workerId);
       showAlert("Move:\n" + msg, "ok");
     } catch (err) {
       showAlert(err.message);
