@@ -1,5 +1,8 @@
 package itmo.soa.worker.exception;
 
+import jakarta.ejb.ApplicationException;
+
+@ApplicationException(rollback = false)
 public class BadRequestException extends RuntimeException {
 
     private final String errorCode;
