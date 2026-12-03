@@ -3,53 +3,67 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>WorkerHR Client</title>
-  <link rel="stylesheet" href="styles.css" />
+  <title>WorkerHR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Sora:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body>
-  <header class="top">
-    <div>
-      <h1>WorkerHR</h1>
-      <p class="muted">Клиент к worker-service и hr-service (XML / HTTPS)</p>
+  <div class="aurora" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">WH</span>
+      <div>
+        <h1>WorkerHR</h1>
+        <p>Live-консоль работников и HR</p>
+      </div>
     </div>
-    <form id="config-form" class="config">
-      <label>
-        Worker base URL
-        <input id="worker-base" type="url" value="https://localhost:8181" required />
-      </label>
-      <label>
-        HR base URL
-        <input id="hr-base" type="url" value="https://localhost:8182" required />
-      </label>
-      <button type="submit">Сохранить</button>
-    </form>
+
+    <div class="topbar-right">
+      <div class="status-chip" id="conn-badge" data-state="offline">
+        <span class="pulse"></span>
+        <span id="conn-label">WS offline</span>
+      </div>
+      <form id="config-form" class="config-inline">
+        <input id="worker-base" type="url" title="Worker API" required />
+        <input id="hr-base" type="url" title="HR API" required />
+        <button type="submit" class="btn btn-dark">Сохранить</button>
+      </form>
+    </div>
   </header>
 
-  <div id="alert" class="alert hidden" role="alert"></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <nav class="tabs">
     <button type="button" class="tab active" data-tab="list">Коллекция</button>
-    <button type="button" class="tab" data-tab="form">Создать / обновить</button>
-    <button type="button" class="tab" data-tab="extra">Спец. операции</button>
+    <button type="button" class="tab" data-tab="form">Форма</button>
+    <button type="button" class="tab" data-tab="extra">Extra</button>
     <button type="button" class="tab" data-tab="hr">HR</button>
   </nav>
 
   <main>
-    <!-- LIST -->
     <section id="tab-list" class="panel active">
-      <h2>Работники</h2>
-      <form id="list-form" class="grid-form">
+      <div class="toolbar">
+        <div>
+          <h2>Работники</h2>
+          <p class="meta" id="page-meta">Загрузка…</p>
+        </div>
+        <div class="toolbar-actions">
+          <button type="button" class="btn btn-light" id="btn-refresh">Обновить</button>
+          <button type="button" class="btn btn-light" id="btn-avg">Avg salary</button>
+        </div>
+      </div>
+
+      <form id="list-form" class="filter-bar">
         <label>page <input name="page" type="number" min="0" value="0" /></label>
         <label>size <input name="size" type="number" min="1" value="10" /></label>
         <label>sort
           <select name="sort">
             <option value="">—</option>
-            <option>id</option>
-            <option>name</option>
-            <option>salary</option>
-            <option>position</option>
-            <option>status</option>
-            <option>creationDate</option>
+            <option>id</option><option>name</option><option>salary</option>
+            <option>position</option><option>status</option><option>creationDate</option>
           </select>
         </label>
         <label>order
@@ -58,7 +72,7 @@
             <option value="desc">desc</option>
           </select>
         </label>
-        <label>name <input name="name" type="text" /></label>
+        <label>name <input name="name" type="text" placeholder="фильтр" /></label>
         <label>salary <input name="salary" type="number" step="any" min="0" /></label>
         <label>status
           <select name="status">
@@ -78,109 +92,96 @@
             <option>MANAGER_OF_CLEANING</option>
           </select>
         </label>
-        <div class="actions">
-          <button type="submit">Загрузить</button>
-          <button type="button" id="btn-avg">Средняя зарплата</button>
-        </div>
+        <button type="submit" class="btn">Фильтр</button>
       </form>
 
-      <p id="page-meta" class="muted"></p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Имя</th>
-              <th>Зарплата</th>
-              <th>Статус</th>
-              <th>Должность</th>
-              <th>Орг.</th>
-              <th>Координаты</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody id="workers-tbody">
-            <tr><td colspan="8" class="muted">Нажмите «Загрузить»</td></tr>
-          </tbody>
-        </table>
-      </div>
+      <div class="board">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th><th>Имя</th><th>Зарплата</th><th>Статус</th>
+                <th>Должность</th><th>Орг.</th><th>XY</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="workers-tbody">
+              <tr><td colspan="8" class="meta">Загрузка данных…</td></tr>
+            </tbody>
+          </table>
+        </div>
 
-      <article id="worker-detail" class="card hidden">
-        <h3>Карточка работника</h3>
-        <pre id="worker-detail-text"></pre>
-      </article>
+        <aside id="worker-detail" class="side-card hidden">
+          <div class="side-head">
+            <h3 id="detail-title">Карточка</h3>
+            <button type="button" class="btn btn-light" id="detail-close">✕</button>
+          </div>
+          <dl id="detail-grid" class="facts"></dl>
+        </aside>
+      </div>
     </section>
 
-    <!-- CREATE / UPDATE -->
     <section id="tab-form" class="panel">
-      <h2>Создать / обновить Worker</h2>
-      <p class="muted">Тело уходит как <code>application/xml</code>. Для обновления укажите ID.</p>
-      <form id="worker-form" class="grid-form">
-        <label>id (только для PUT)
-          <input name="id" type="number" min="1" />
-        </label>
-        <label>name * <input name="name" required /></label>
-        <label>salary * <input name="salary" type="number" step="any" min="0.01" required /></label>
+      <h2>Создать / обновить</h2>
+      <p class="meta">UI обновляется по live-событию, без вывода сырого XML.</p>
+      <form id="worker-form" class="form-card">
+        <label>id (PUT)<input name="id" type="number" min="1" /></label>
+        <label>name *<input name="name" required /></label>
+        <label>salary *<input name="salary" type="number" step="any" min="0.01" required /></label>
         <label>status *
           <select name="status" required>
-            <option>REGULAR</option>
-            <option>PROBATION</option>
-            <option>RECOMMENDED_FOR_PROMOTION</option>
-            <option>FIRED</option>
+            <option>REGULAR</option><option>PROBATION</option>
+            <option>RECOMMENDED_FOR_PROMOTION</option><option>FIRED</option>
           </select>
         </label>
         <label>position
           <select name="position">
             <option value="">—</option>
-            <option>DIRECTOR</option>
-            <option>HEAD_OF_DIVISION</option>
-            <option>DEVELOPER</option>
-            <option>MANAGER_OF_CLEANING</option>
+            <option>DIRECTOR</option><option>HEAD_OF_DIVISION</option>
+            <option>DEVELOPER</option><option>MANAGER_OF_CLEANING</option>
           </select>
         </label>
         <label>organizationId <input name="organizationId" type="number" min="1" /></label>
-        <label>coordinates.x * <input name="coordX" type="number" step="any" required /></label>
-        <label>coordinates.y * <input name="coordY" type="number" step="any" required /></label>
-        <label>person.height <input name="height" type="number" min="1" /></label>
-        <label>person.eyeColor
+        <label>x * <input name="coordX" type="number" step="any" required /></label>
+        <label>y * <input name="coordY" type="number" step="any" required /></label>
+        <label>height <input name="height" type="number" min="1" /></label>
+        <label>eyeColor
           <select name="eyeColor">
             <option value="">—</option>
             <option>GREEN</option><option>RED</option><option>WHITE</option><option>BROWN</option>
           </select>
         </label>
-        <label>person.hairColor
+        <label>hairColor
           <select name="hairColor">
             <option value="">—</option>
             <option>GREEN</option><option>RED</option><option>BLACK</option>
             <option>YELLOW</option><option>WHITE</option>
           </select>
         </label>
-        <label>person.nationality
+        <label>nationality
           <select name="nationality">
             <option value="">—</option>
             <option>USA</option><option>VATICAN</option><option>JAPAN</option>
           </select>
         </label>
         <div class="actions">
-          <button type="submit" data-mode="create">POST создать</button>
-          <button type="submit" data-mode="update">PUT обновить</button>
+          <button type="submit" class="btn" data-mode="create">Создать</button>
+          <button type="submit" class="btn btn-dark" data-mode="update">Обновить</button>
         </div>
       </form>
 
-      <h3>PATCH координат</h3>
-      <form id="patch-form" class="grid-form">
-        <label>worker id * <input name="id" type="number" min="1" required /></label>
+      <form id="patch-form" class="form-card narrow">
+        <h3 class="span">PATCH координат</h3>
+        <label>id * <input name="id" type="number" min="1" required /></label>
         <label>x <input name="x" type="number" step="any" /></label>
         <label>y <input name="y" type="number" step="any" /></label>
-        <div class="actions"><button type="submit">PATCH</button></div>
+        <div class="actions"><button type="submit" class="btn">PATCH</button></div>
       </form>
     </section>
 
-    <!-- EXTRA -->
     <section id="tab-extra" class="panel">
-      <h2>Специальные операции</h2>
-      <form id="extra-person-form" class="grid-form">
-        <h3 class="span-all">DELETE /extra/delete-all-workers-with-person</h3>
+      <h2>Extra</h2>
+      <form id="extra-person-form" class="form-card">
+        <h3 class="span">Удалить всех с person</h3>
         <label>height * <input name="height" type="number" min="1" required /></label>
         <label>nationality *
           <select name="nationality" required>
@@ -200,41 +201,42 @@
             <option>YELLOW</option><option>WHITE</option>
           </select>
         </label>
-        <label>location.x <input name="location.x" type="number" /></label>
-        <label>location.y <input name="location.y" type="number" step="any" /></label>
-        <label>location.z <input name="location.z" type="number" /></label>
-        <label>location.name <input name="location.name" /></label>
-        <div class="actions"><button type="submit">Удалить по person</button></div>
+        <label>loc.x <input name="location.x" type="number" /></label>
+        <label>loc.y <input name="location.y" type="number" step="any" /></label>
+        <label>loc.z <input name="location.z" type="number" /></label>
+        <label>loc.name <input name="location.name" /></label>
+        <div class="actions"><button type="submit" class="btn btn-danger">Удалить</button></div>
       </form>
 
-      <form id="extra-salary-form" class="grid-form">
-        <h3 class="span-all">DELETE /extra/delete-worker-with-salary</h3>
+      <form id="extra-salary-form" class="form-card narrow">
+        <h3 class="span">Удалить одного по salary</h3>
         <label>salary * <input name="salary" type="number" step="any" min="0.01" required /></label>
-        <div class="actions"><button type="submit">Удалить одного</button></div>
+        <div class="actions"><button type="submit" class="btn btn-danger">Удалить</button></div>
       </form>
     </section>
 
-    <!-- HR -->
     <section id="tab-hr" class="panel">
-      <h2>HR операции</h2>
-      <form id="fire-form" class="grid-form">
-        <h3 class="span-all">POST /hr/fire/{id}</h3>
+      <h2>HR</h2>
+      <form id="fire-form" class="form-card narrow">
+        <h3 class="span">Уволить</h3>
         <label>worker id * <input name="id" type="number" min="1" required /></label>
-        <div class="actions"><button type="submit">Уволить</button></div>
+        <div class="actions"><button type="submit" class="btn btn-danger">Fire</button></div>
       </form>
-      <form id="move-form" class="grid-form">
-        <h3 class="span-all">POST /hr/move/{worker-id}/{id-from}/{id-to}</h3>
+      <form id="move-form" class="form-card narrow">
+        <h3 class="span">Перевод</h3>
         <label>worker id * <input name="workerId" type="number" min="1" required /></label>
-        <label>from org * <input name="from" type="number" min="1" required /></label>
-        <label>to org * <input name="to" type="number" min="1" required /></label>
-        <div class="actions"><button type="submit">Переместить</button></div>
+        <label>from * <input name="from" type="number" min="1" required /></label>
+        <label>to * <input name="to" type="number" min="1" required /></label>
+        <div class="actions"><button type="submit" class="btn">Move</button></div>
       </form>
-      <p class="muted">
-        При 303 клиент автоматически делает GET по <code>Location</code> (если CORS/редирект позволяют).
-      </p>
     </section>
   </main>
 
-  <script src="app.js"></script>
+  <footer class="footer">
+    <span>WS: <code id="ws-url">—</code></span>
+    <span id="last-event">Событий ещё не было</span>
+  </footer>
+
+  <script src="app.js?v=3"></script>
 </body>
 </html>
