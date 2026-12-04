@@ -40,6 +40,7 @@ services:
       POSTBOOT_COMMANDS: /opt/payara/postboot/postboot.txt
       JVM_ARGS: >-
         --add-opens=java.base/java.time=ALL-UNNAMED
+        -Djava.net.preferIPv4Stack=true
         -Djavax.net.ssl.trustStore=/opt/payara/appserver/glassfish/domains/domain1/config/cacerts.p12
         -Djavax.net.ssl.trustStorePassword=changeit
       POSTGRES_DB: ${POSTGRES_DB:-workerhr}
@@ -51,9 +52,9 @@ services:
       WORKER_SERVICE_ADDRESS: payara-worker
       WORKER_SERVICE_PORT: 8181
     ports:
-      - "8081:8080"
-      - "8181:8181"
-      - "4848:4848"
+      - "18081:8080"
+      - "18181:8181"
+      - "14848:4848"
     volumes:
       - ./deploy/payara/worker/postboot.txt:/opt/payara/postboot/postboot.txt:ro
       - ./deploy/payara/certs:/opt/payara/certs:ro
@@ -80,7 +81,7 @@ services:
       CONSUL_URL: http://consul:8500
       WORKER_SERVICE_NAME: worker-service
       WORKER_SERVICE_BASE_URL: https://payara-worker:8181
-      WORKER_SERVICE_PUBLIC_URL: https://localhost:8181
+      WORKER_SERVICE_PUBLIC_URL: https://localhost:18181
       HR_INSTANCE_ID: hr-1
     restart: unless-stopped
 
@@ -100,7 +101,7 @@ services:
       CONSUL_URL: http://consul:8500
       WORKER_SERVICE_NAME: worker-service
       WORKER_SERVICE_BASE_URL: https://payara-worker:8181
-      WORKER_SERVICE_PUBLIC_URL: https://localhost:8181
+      WORKER_SERVICE_PUBLIC_URL: https://localhost:18181
       HR_INSTANCE_ID: hr-2
     restart: unless-stopped
 

@@ -1,21 +1,26 @@
 (() => {
+  // Всегда same-origin proxy через nginx на :8091 — так нет self-signed и кривых URL.
   const proxyWorker = `${location.origin}/worker-api`;
   const proxyHr = `${location.origin}/hr-api`;
 
-  function normalizeSaved(key, fallback) {
-    const saved = localStorage.getItem(key);
+  function normalizeSaved(key, fallback, mustInclude) {
+    const saved = (localStorage.getItem(key) || "").replace(/\/$/, "");
     if (!saved) return fallback;
-    // Старые прямые HTTPS URL ломались на self-signed — переводим на proxy.
-    if (/localhost:8181|localhost:8182|127\.0\.0\.1:8181|127\.0\.0\.1:8182/.test(saved)) {
+    // Любой старый/битый URL (без proxy-пути, :8181, обрезанный порт) сбрасываем.
+    if (
+      !saved.includes(mustInclude) ||
+      /:(8181|8182)(\/|$)/.test(saved) ||
+      /:809(\/|$)/.test(saved) // обрезанный :809 вместо :8091
+    ) {
       localStorage.setItem(key, fallback);
       return fallback;
     }
-    return saved.replace(/\/$/, "");
+    return saved;
   }
 
   const state = {
-    workerBase: normalizeSaved("workerBase", proxyWorker),
-    hrBase: normalizeSaved("hrBase", proxyHr),
+    workerBase: normalizeSaved("workerBase", proxyWorker, "/worker-api"),
+    hrBase: normalizeSaved("hrBase", proxyHr, "/hr-api"),
     workers: [],
     pageMeta: { page: 0, size: 10, totalElements: 0, totalPages: 0 },
     selectedId: null,
@@ -339,12 +344,13 @@
     if (get("position")) xml += `  <position>${xmlEscape(get("position"))}</position>\n`;
     xml += `  <status>${xmlEscape(get("status"))}</status>\n`;
     if (get("organizationId")) xml += `  <organizationId>${xmlEscape(get("organizationId"))}</organizationId>\n`;
-    if (get("height") || get("nationality") || get("eyeColor") || get("hairColor")) {
+    // person только целиком: иначе БД падает на NOT NULL nationality/height
+    if (get("height") && get("nationality")) {
       xml += `  <person>\n`;
-      if (get("height")) xml += `    <height>${xmlEscape(get("height"))}</height>\n`;
+      xml += `    <height>${xmlEscape(get("height"))}</height>\n`;
       if (get("eyeColor")) xml += `    <eyeColor>${xmlEscape(get("eyeColor"))}</eyeColor>\n`;
       if (get("hairColor")) xml += `    <hairColor>${xmlEscape(get("hairColor"))}</hairColor>\n`;
-      if (get("nationality")) xml += `    <nationality>${xmlEscape(get("nationality"))}</nationality>\n`;
+      xml += `    <nationality>${xmlEscape(get("nationality"))}</nationality>\n`;
       xml += `  </person>\n`;
     }
     xml += `</Worker>\n`;
@@ -462,21 +468,36 @@
     try {
       if (mode === "update") {
         if (!id) throw new Error("Для обновления нужен id");
-        await api(state.workerBase, `workers/${id}`, {
+        const { text } = await api(state.workerBase, `workers/${id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/xml" },
           body,
         });
-        toast(`Обновление #${id} отправлено`, "ok");
+        const updated = parseWorker(parseXml(text).documentElement);
+        toast(`Обновлён #${updated.id}`, "ok");
       } else {
-        await api(state.workerBase, "workers", {
+        const { text } = await api(state.workerBase, "workers", {
           method: "POST",
           headers: { "Content-Type": "application/xml" },
           body,
         });
-        toast("Создание отправлено", "ok");
+        const created = parseWorker(parseXml(text).documentElement);
+        toast(`Создан #${created.id} (${created.name})`, "ok");
+        state.selectedId = created.id;
+        // сбрасываем фильтры и сразу показываем список
+        state.listQuery = { page: "0", size: "10", order: "asc" };
+        const listForm = $("#list-form");
+        if (listForm) {
+          listForm.page.value = "0";
+          listForm.size.value = "10";
+          listForm.name.value = "";
+          listForm.salary.value = "";
+          listForm.status.value = "";
+          listForm.position.value = "";
+        }
+        document.querySelector('.tab[data-tab="list"]')?.click();
       }
-      setTimeout(() => reloadList({ silent: true }), 300);
+      await reloadList({ silent: true });
     } catch (err) {
       toast(err.message, "error");
     }
