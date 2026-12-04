@@ -1,5 +1,6 @@
 package itmo.soa.worker.rest;
 
+import itmo.soa.worker.ws.WorkerEventPublisher;
 import itmo.soa.workerhr.ejb.WorkerBusinessRemote;
 import itmo.soa.workerhr.model.CoordinatesPatch;
 import itmo.soa.workerhr.model.Worker;
@@ -7,6 +8,7 @@ import itmo.soa.workerhr.model.WorkerPage;
 import jakarta.annotation.PreDestroy;
 import jakarta.ejb.EJB;
 import jakarta.enterprise.context.RequestScoped;
+import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
@@ -38,6 +40,9 @@ public class WorkerResource {
     @EJB(lookup = "java:global/worker-ejb/WorkerBusinessBean!itmo.soa.workerhr.ejb.WorkerBusinessRemote")
     private WorkerBusinessRemote workerService;
 
+    @Inject
+    private WorkerEventPublisher events;
+
     public WorkerResource() {
     }
 
@@ -68,6 +73,7 @@ public class WorkerResource {
     @Consumes(MediaType.APPLICATION_XML)
     public Response addNewWorker(@Valid Worker worker) {
         Worker created = workerService.addNewWorker(worker);
+        events.created(created);
         return Response.status(Response.Status.CREATED).entity(created).build();
     }
 
@@ -75,20 +81,25 @@ public class WorkerResource {
     @Path("/{worker-id}")
     @Consumes(MediaType.APPLICATION_XML)
     public Worker updateWorker(@PathParam("worker-id") long id, @Valid Worker worker) {
-        return workerService.updateWorker(id, worker);
+        Worker updated = workerService.updateWorker(id, worker);
+        events.updated(updated);
+        return updated;
     }
 
     @PATCH
     @Path("/{worker-id}")
     @Consumes(MediaType.APPLICATION_XML)
     public Worker patchCoordinates(@PathParam("worker-id") long id, @Valid CoordinatesPatch coordinates) {
-        return workerService.patchCoordinates(id, coordinates);
+        Worker updated = workerService.patchCoordinates(id, coordinates);
+        events.updated(updated);
+        return updated;
     }
 
     @DELETE
     @Path("/{worker-id}")
     public Response deleteWorker(@PathParam("worker-id") long id) {
         workerService.deleteWorker(id);
+        events.deleted(id);
         return Response.ok().build();
     }
 
