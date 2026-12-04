@@ -13,10 +13,6 @@ import java.io.IOException;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Live-канал событий Worker. Клиент держит одно WS-соединение и обновляет UI
- * по JSON-событиям, без перерисовки сырым XML/HTML ответом.
- */
 @ServerEndpoint(value = "/ws/workers", configurator = WorkerWsConfigurator.class)
 public class WorkerEventsEndpoint {
 
@@ -39,12 +35,10 @@ public class WorkerEventsEndpoint {
 
     @OnMessage
     public void onMessage(String message, Session session) {
-        // Клиент может пинговать "ping" — отвечаем pong, чтобы держать канал живым.
         if (message != null && message.toLowerCase().contains("ping")) {
             try {
                 session.getBasicRemote().sendText("{\"type\":\"pong\"}");
             } catch (IOException ignored) {
-                // ignore
             }
         }
     }
