@@ -1,13 +1,14 @@
 package itmo.soa.worker.ws;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import itmo.soa.workerhr.model.Worker;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.json.bind.Jsonb;
+import jakarta.json.bind.JsonbBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 
 @ApplicationScoped
@@ -15,9 +16,7 @@ public class WorkerEventPublisher {
 
     private static final Logger log = LoggerFactory.getLogger(WorkerEventPublisher.class);
 
-    private static final ObjectMapper MAPPER = new ObjectMapper()
-            .registerModule(new JavaTimeModule())
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+    private static final Jsonb JSONB = JsonbBuilder.create();
 
     public void created(Worker worker) {
         broadcast("created", worker, worker != null ? worker.getId() : null);
@@ -33,11 +32,11 @@ public class WorkerEventPublisher {
 
     public void bulkChanged(String reason) {
         try {
-            ObjectNode root = MAPPER.createObjectNode();
+            Map<String, Object> root = new LinkedHashMap<>();
             root.put("type", "bulk");
             root.put("reason", reason);
             root.put("ts", System.currentTimeMillis());
-            WorkerEventsEndpoint.broadcast(MAPPER.writeValueAsString(root));
+            WorkerEventsEndpoint.broadcast(JSONB.toJson(root));
         } catch (Exception ex) {
             log.warn("Не удалось отправить bulk WebSocket-событие: {}", ex.getMessage());
         }
@@ -45,16 +44,16 @@ public class WorkerEventPublisher {
 
     private void broadcast(String type, Worker worker, Long id) {
         try {
-            ObjectNode root = MAPPER.createObjectNode();
+            Map<String, Object> root = new LinkedHashMap<>();
             root.put("type", type);
             root.put("ts", System.currentTimeMillis());
             if (id != null) {
                 root.put("id", id);
             }
             if (worker != null) {
-                root.set("worker", MAPPER.valueToTree(worker));
+                root.put("worker", worker);
             }
-            WorkerEventsEndpoint.broadcast(MAPPER.writeValueAsString(root));
+            WorkerEventsEndpoint.broadcast(JSONB.toJson(root));
         } catch (Exception ex) {
             log.warn("Не удалось отправить WebSocket-событие {}: {}", type, ex.getMessage());
         }
